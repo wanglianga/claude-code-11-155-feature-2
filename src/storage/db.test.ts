@@ -16,12 +16,16 @@ describe('IndexedDB 题册存储（fake-indexeddb）', () => {
     const builtins = builtinPuzzles();
     for (const p of builtins) await puzzleStore.put(p);
     const all = await puzzleStore.list();
-    expect(all).toHaveLength(6);
+    expect(all).toHaveLength(10);
     const four = all.find((p) => p.id === 'builtin-4-canonical')!;
     expect(four.size).toBe(4);
     expect(four.regionOf).toHaveLength(16);
     expect(four.givens[0]).toBe(0);
     expect(four.givens[1]).toBe(2);
+    // 楼宇内置题四侧字段完整且长度为 N
+    const sky = all.find((p) => p.id === 'builtin-sky-canonical')!;
+    expect(sky.skyscrapers?.left).toHaveLength(4);
+    expect(sky.skyscrapers?.left[0]).toBe(4);
   });
 
   it('进度按 puzzleId 存取，且只含 entries/notes', async () => {

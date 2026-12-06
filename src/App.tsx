@@ -19,6 +19,14 @@ function draftFromBuiltin(p: PuzzleData): PuzzleData {
     builtin: false,
     regionOf: p.regionOf.slice(),
     givens: p.givens.slice(),
+    skyscrapers: p.skyscrapers
+      ? {
+          top: p.skyscrapers.top.slice(),
+          bottom: p.skyscrapers.bottom.slice(),
+          left: p.skyscrapers.left.slice(),
+          right: p.skyscrapers.right.slice(),
+        }
+      : undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -88,7 +96,7 @@ function Shell() {
         />
       )}
       <footer className="app-footer no-print">
-        支持 N=4/9/16 · 自定义连通区域 · 无解/唯一/多解判定 · 候选追溯与试算回滚 · 数据仅存本机 IndexedDB
+        支持 N=4/9/16 · 自定义连通区域 · 双向楼宇（摩天楼）视数线索 · 无解/唯一/多解判定 · 候选追溯与试算回滚 · 数据仅存本机 IndexedDB
       </footer>
     </div>
   );

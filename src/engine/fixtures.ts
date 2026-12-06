@@ -1,5 +1,5 @@
 // 规定样例与基准盘的固定夹具（全部可被测试与基准脚本复现）
-import type { NSize, PuzzleData } from './types';
+import type { NSize, PuzzleData, SkyscraperClues } from './types';
 import { rectangleRegionOf } from './geometry';
 
 /** 题目指定的自带 4 盘完整解：1234 / 3412 / 2143 / 4321（2×2 矩形宫） */
@@ -101,6 +101,68 @@ export const MISSING_10_POSITIONS: number[] = [0, 1, 2, 3, 20, 47, 83, 120, 165,
 export const NEARFULL_16_GIVENS: number[] = FULL_16_SOLUTION.slice();
 for (const pos of MISSING_10_POSITIONS) NEARFULL_16_GIVENS[pos] = 0;
 
+// ---------------------------------------------------------------------------
+// 楼宇（摩天楼）双向线索样例：边框数字是可见楼数，不是行内数字之和。
+// 每个样例都经 solvePuzzle 实测确认判定结果，且所有解都通过 checkBoardSkyscrapers。
+// ---------------------------------------------------------------------------
+
+/** 规范 4 盘四侧真实视数（top/bottom/left/right），0 = 该端不设线索 */
+export const CANONICAL_4_SKY: SkyscraperClues = {
+  top: [3, 2, 2, 1],
+  bottom: [1, 2, 2, 3],
+  left: [4, 2, 2, 1],
+  right: [1, 2, 2, 4],
+};
+
+/**
+ * 样例 A · 缺一侧线索：保留 top/bottom/left，右侧（right）四槽全部明确不设。
+ * 实测在矩形 2×2 宫下仍有两份完成盘（右侧约束缺失导致），两份都满足其余三侧。
+ */
+export const SKY_MISSING_SIDE: SkyscraperClues = {
+  ...CANONICAL_4_SKY,
+  right: [0, 0, 0, 0],
+};
+
+/**
+ * 样例 B · 相同线索、不同排列：只设两条温和线索（第 1 行左视数 2、第 2 列上视数 2）。
+ * 实测多解；两份不同完成盘在这两条视线上的扫描结果同为 2，演示“同线索不锁定单一排列”。
+ */
+export const SKY_SAME_CLUE_MULTI: SkyscraperClues = {
+  top: [0, 2, 0, 0],
+  bottom: [0, 0, 0, 0],
+  left: [2, 0, 0, 0],
+  right: [0, 0, 0, 0],
+};
+
+/**
+ * 样例 C · 异形区与楼宇约束相争：合法的非矩形四分区（蛇形/L 形，四邻连通）。
+ * R0={0,1,2,4}、R1={3,7,11,15}、R2={5,6,9,10}、R3={8,12,13,14}。
+ */
+export const IRREGULAR_4_REGION: number[] = (() => {
+  const reg = new Array<number>(16);
+  for (const i of [0, 1, 2, 4]) reg[i] = 0;
+  for (const i of [3, 7, 11, 15]) reg[i] = 1;
+  for (const i of [5, 6, 9, 10]) reg[i] = 2;
+  for (const i of [8, 12, 13, 14]) reg[i] = 3;
+  return reg;
+})();
+
+/** 异形区一个合法完成盘（isCompleteValid 实测通过），楼宇视数由它反推 */
+export const IRREGULAR_4_SOLUTION: number[] = [
+  1, 2, 3, 4,
+  4, 3, 1, 2,
+  3, 4, 2, 1,
+  2, 1, 4, 3,
+];
+
+/** 异形区 + 四侧楼宇线索：两套约束共同作用，实测唯一解且同时满足区域与全部视线 */
+export const SKY_IRREGULAR: SkyscraperClues = {
+  top: [2, 3, 2, 1],
+  bottom: [3, 2, 1, 2],
+  left: [4, 1, 2, 2],
+  right: [1, 3, 3, 2],
+};
+
 /** 构造一个带标准矩形区域的题目对象（内置题册种子用） */
 export function makePuzzle(
   id: string,
@@ -125,6 +187,7 @@ export function makePuzzle(
 
 /** 随应用发布的内置题册（首次启动种子进 IndexedDB） */
 export function builtinPuzzles(): PuzzleData[] {
+  const empty4 = new Array(16).fill(0);
   return [
     makePuzzle('builtin-4-canonical', '入门 4 盘 · 规范解删一格', 4, BUILTIN_4_GIVENS),
     makePuzzle('builtin-4-empty', '空白 4 盘 · 多解演示', 4, EMPTY_4_GIVENS),
@@ -132,5 +195,18 @@ export function builtinPuzzles(): PuzzleData[] {
     makePuzzle('builtin-4-unsat', '样例 · 无直接重复但无解', 4, UNSAT_4_GIVENS),
     makePuzzle('builtin-9-classic', '少线索 9 盘 · 经典 30 线索', 9, CLASSIC_9_GIVENS),
     makePuzzle('builtin-16-nearfull', '近满 16 盘 · 只缺 10 格', 16, NEARFULL_16_GIVENS),
+    makePuzzle('builtin-sky-canonical', '楼宇 4 盘 · 四侧视数唯一还原', 4, empty4, {
+      skyscrapers: CANONICAL_4_SKY,
+    }),
+    makePuzzle('builtin-sky-missing-side', '楼宇 4 盘 · 缺右侧线索（多解）', 4, empty4, {
+      skyscrapers: SKY_MISSING_SIDE,
+    }),
+    makePuzzle('builtin-sky-same-clue', '楼宇 4 盘 · 相同线索不同排列', 4, empty4, {
+      skyscrapers: SKY_SAME_CLUE_MULTI,
+    }),
+    makePuzzle('builtin-sky-irregular', '楼宇 4 盘 · 异形区与视线相争（唯一）', 4, empty4, {
+      regionOf: IRREGULAR_4_REGION,
+      skyscrapers: SKY_IRREGULAR,
+    }),
   ];
 }

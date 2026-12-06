@@ -10,10 +10,25 @@ export function isNSize(n: number): n is NSize {
 }
 
 /**
+ * 楼宇（摩天楼）双向边框线索。四侧各 N 个槽位：
+ * - 0 表示该端“明确不设线索”；1..N 表示沿该侧指向棋盘方向扫描时的可见楼数。
+ * - top[c]：自上而下扫描第 c 列；bottom[c]：自下而上扫描第 c 列；
+ *   left[r]：自左而右扫描第 r 行；right[r]：自右而左扫描第 r 行。
+ * 数字即楼高度；扫描时严格超过此前最高值才计一栋（同高不计，且绝不允许用 >= 偷改规则）。
+ */
+export interface SkyscraperClues {
+  top: number[];
+  bottom: number[];
+  left: number[];
+  right: number[];
+}
+
+/**
  * 题目（题册中的真实数据）。
  * - regionOf[i]：第 i 个格（行优先，i = r*N+c）所属区域编号 0..N-1。
  *   区域由编辑者画出；矩形宫只是可以一键套用的模板。
  * - givens[i]：给定线索，0 表示空格，否则 1..N。给定在试玩中锁定。
+ * - skyscrapers：四侧楼宇视数线索（可选；旧题册记录读出时补全为全 0）。
  * 题册只持久化这两类真实数据（外加名称/时间戳），不存任何搜索试值。
  */
 export interface PuzzleData {
@@ -22,6 +37,7 @@ export interface PuzzleData {
   size: NSize;
   regionOf: number[];
   givens: number[];
+  skyscrapers?: SkyscraperClues;
   /** 内置样例（随代码发布并首次种子进 IndexedDB） */
   builtin?: boolean;
   createdAt: number;
@@ -96,6 +112,10 @@ export interface EngineStats {
   budgetExceeded: boolean;
   /** 实际找到的完成盘数（上限 2） */
   solutionsFound: number;
+  /** 参与求解的楼宇线索单元数（行/列中至少一端设了视数的单元） */
+  skyscraperUnits: number;
+  /** 搜索中楼宇可行性剪枝（含提前矛盾）触发的分支剪枝次数 */
+  skyscraperPrunes: number;
 }
 
 export interface SolveOutcome {
@@ -109,7 +129,8 @@ export interface SolveOutcome {
     | 'direct-conflict'
     | 'exhausted'
     | 'branch-budget'
-    | 'empty-domain';
+    | 'empty-domain'
+    | 'skyscraper-conflict';
   message?: string;
 }
 

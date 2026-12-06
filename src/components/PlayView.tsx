@@ -3,12 +3,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Excluder, PlayerProgress, PuzzleData, TrialLayer } from '../engine/types';
 import { buildUnits, computeCellDomains, findDirectConflicts, traceExclusion } from '../engine/constraints';
-import { Board } from './Board';
+import { Board, type SkyHighlight } from './Board';
 import { NumberPad, type PadMode } from './NumberPad';
 import { TracePanel } from './TracePanel';
+import { SkySupportPanel } from './SkySupportPanel';
 import { SolvePanel } from './SolvePanel';
 import { useSolveController } from '../state/useSolveController';
 import { computeTempExcludedNotes, trialConflictCells } from '../state/trialLogic';
+import {
+  checkBoardSkyscrapers,
+  evaluateLineVisibility,
+  normalizeSkyscrapers,
+  type ClueSide,
+} from '../engine/skyscrapers';
 
 interface PlayViewProps {
   puzzle: PuzzleData;
@@ -28,6 +35,11 @@ const zeroEntries = (n: number): number[] => new Array(n * n).fill(0);
 
 export function PlayView({ puzzle, initialProgress, onSaveProgress, onPrint, onGoEdit }: PlayViewProps) {
   const { size: n, regionOf, givens, id: puzzleId } = puzzle;
+  const sky = useMemo(() => normalizeSkyscrapers(n, puzzle.skyscrapers), [n, puzzle.skyscrapers]);
+  const skyEnabled = useMemo(
+    () => [...sky.top, ...sky.bottom, ...sky.left, ...sky.right].some((v) => v !== 0),
+    [sky],
+  );
 
   const [entries, setEntries] = useState<number[]>(() =>
     initialProgress && initialProgress.entries?.length === n * n
@@ -52,13 +64,32 @@ export function PlayView({ puzzle, initialProgress, onSaveProgress, onPrint, onG
   const [savedFlash, setSavedFlash] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const solve = useSolveController(n, regionOf, givens);
+  const solve = useSolveController(n, regionOf, givens, skyEnabled ? sky : undefined);
+
+  // 楼宇视线高亮：点边框后记录侧与线号；改填写时高亮内容随 settled 重算（撤回即同步恢复）
+  const [skySel, setSkySel] = useState<{ side: ClueSide; index: number } | null>(null);
 
   // 给定 + 玩家填写构成“已落盘值”；笔记与试算都不进入求解约束
   const settled = useMemo(
     () => givens.map((g, i) => g !== 0 ? g : entries[i] ?? 0),
     [givens, entries],
   );
+
+  const skyHighlight: SkyHighlight | null = useMemo(() => {
+    if (!skySel) return null;
+    const unit = skySel.side === 'left' || skySel.side === 'right' ? 'row' : 'col';
+    const vis = evaluateLineVisibility(settled, n, unit, skySel.index, skySel.side);
+    return { side: skySel.side, index: skySel.index, visible: vis.visible, blocked: vis.blocked };
+  }, [skySel, settled, n]);
+
+  const skyCheck = useMemo(
+    () => (skyEnabled ? checkBoardSkyscrapers(settled, n, sky) : null),
+    [skyEnabled, settled, n, sky],
+  );
+
+  const inspectClue = useCallback((side: ClueSide, index: number) => {
+    setSkySel((cur) => (cur && cur.side === side && cur.index === index ? null : { side, index }));
+  }, []);
 
   const conflict = useMemo(
     () => findDirectConflicts(settled, n, regionOf),
@@ -333,6 +364,31 @@ export function PlayView({ puzzle, initialProgress, onSaveProgress, onPrint, onG
             </div>
           )}
           {notice && <div className="banner banner-info">{notice}</div>}
+          {skyCheck && !skyCheck.ok && (
+            <div className="banner banner-sky" role="alert">
+              <b>楼宇视数不符（{skyCheck.violations.length} 处）：</b>
+              <span>
+                {skyCheck.violations
+                  .slice(0, 4)
+                  .map((v) => {
+                    const where = v.unit === 'row' ? `第${v.index + 1}行` : `第${v.index + 1}列`;
+                    return `${where}${v.side}侧线索要求见 ${v.expected} 栋，实际扫描见 ${v.actual} 栋`;
+                  })
+                  .join('；')}
+                {skyCheck.violations.length > 4 ? ' …' : ''}
+              </span>
+              <span className="banner-hint">边框数字是可见楼数（严格高于此前最高才计一栋），不是数字之和。</span>
+            </div>
+          )}
+          {skyHighlight && (
+            <div className="banner banner-sky" role="status">
+              <b>视线高亮：</b>
+              <span>
+                {skyHighlight.side} 侧第 {skyHighlight.index + 1} 条视线 —— 青色实框为沿该方向真正可见的楼（
+                {skyHighlight.visible.size} 栋），斜纹格为被更高楼挡住的格（{skyHighlight.blocked.size} 格）。
+              </span>
+            </div>
+          )}
 
           <Board
             n={n}
@@ -348,6 +404,9 @@ export function PlayView({ puzzle, initialProgress, onSaveProgress, onPrint, onG
             traceCells={traceCells}
             tempExcluded={tempExcluded}
             overlay={solve.overlay}
+            skyscrapers={skyEnabled ? sky : undefined}
+            skyHighlight={skyHighlight}
+            onClueInspect={inspectClue}
             onSelectCell={selectCell}
             onNoteClick={handleNoteClick}
           />
@@ -359,6 +418,8 @@ export function PlayView({ puzzle, initialProgress, onSaveProgress, onPrint, onG
             <span><i className="legend-swatch sw-trial" />临时试算</span>
             <span><i className="legend-swatch sw-conflict" />直接冲突</span>
             <span><i className="legend-swatch sw-trace" />追溯来源</span>
+            {skyEnabled && <span><i className="legend-swatch sw-sky-visible" />楼宇可见楼</span>}
+            {skyEnabled && <span><i className="legend-swatch sw-sky-blocked" />被挡格</span>}
             {solve.overlay?.kind === 'diff' && <span><i className="legend-swatch sw-diff" />两解差异格</span>}
           </div>
         </div>
@@ -431,6 +492,17 @@ export function PlayView({ puzzle, initialProgress, onSaveProgress, onPrint, onG
           onPickDigit={setTraceDigit}
           onLocateCell={locateCell}
         />
+
+        {skyEnabled && (
+          <SkySupportPanel
+            n={n}
+            regionOf={regionOf}
+            values={settled}
+            clues={sky}
+            selected={selected}
+            digit={traceDigit}
+          />
+        )}
 
         <SolvePanel controller={solve} onApplySolution={applySolution} />
 

@@ -12,6 +12,14 @@ import { Board, type BoardTool } from './Board';
 import { NumberPad } from './NumberPad';
 import { SolvePanel } from './SolvePanel';
 import { useSolveController } from '../state/useSolveController';
+import {
+  cycleSkyscraperClue,
+  emptySkyscrapers,
+  moveClueAcrossSides,
+  normalizeSkyscrapers,
+  staticClueImpossibilities,
+  type ClueSide,
+} from '../engine/skyscrapers';
 
 interface EditorViewProps {
   puzzle: PuzzleData;
@@ -24,6 +32,7 @@ interface EditorViewProps {
 
 export function EditorView({ puzzle, dirty, onChange, onSave, onSaveAndPlay, onPrint }: EditorViewProps) {
   const { size: n, regionOf, givens } = puzzle;
+  const sky = useMemo(() => normalizeSkyscrapers(n, puzzle.skyscrapers), [n, puzzle.skyscrapers]);
   const [tool, setTool] = useState<BoardTool>('region');
   const [activeRegion, setActiveRegion] = useState(0);
   const [selected, setSelected] = useState<number | null>(0);
@@ -31,12 +40,27 @@ export function EditorView({ puzzle, dirty, onChange, onSave, onSaveAndPlay, onP
   const [flash, setFlash] = useState<string | null>(null);
   const gestureSnapshot = useRef<PuzzleData | null>(null);
 
-  const solve = useSolveController(n, regionOf, givens);
+  const solve = useSolveController(n, regionOf, givens, sky);
   const regionCheck = useMemo(() => validateRegions(n, regionOf), [n, regionOf]);
+  const skyErrors = useMemo(() => staticClueImpossibilities(n, sky), [n, sky]);
+  const skyClueCount = [...sky.top, ...sky.bottom, ...sky.left, ...sky.right].filter((v) => v !== 0).length;
 
   const commit = (next: PuzzleData) => {
     setPast((h) => [...h.slice(-59), puzzle]);
     onChange({ ...next, updatedAt: Date.now() });
+  };
+
+  const updateSky = (next: typeof sky) => commit({ ...puzzle, skyscrapers: next });
+
+  /** 循环某侧线索：0→1→…→N→0；拖动换位走 onClueMove，不在这里改方向 */
+  const cycleClue = (side: ClueSide, index: number) => {
+    updateSky(cycleSkyscraperClue(sky, side, index));
+  };
+
+  /** 把线索拖到对侧：改变扫描方向，数字标签随方向搬移（历史快照保留当时方向） */
+  const moveClue = (from: ClueSide, to: ClueSide, index: number) => {
+    const next = moveClueAcrossSides(sky, from, to, index);
+    if (next !== sky) updateSky(next);
   };
 
   const undo = () => {
@@ -86,6 +110,7 @@ export function EditorView({ puzzle, dirty, onChange, onSave, onSaveAndPlay, onP
       size,
       regionOf: rectangleRegionOf(size),
       givens: new Array(size * size).fill(0),
+      skyscrapers: emptySkyscrapers(size),
     });
     setSelected(0);
     setActiveRegion(0);
@@ -96,6 +121,13 @@ export function EditorView({ puzzle, dirty, onChange, onSave, onSaveAndPlay, onP
     if (!givens.some((v) => v !== 0)) return;
     if (window.confirm('清空全部给定线索？（区域形状保留）')) {
       commit({ ...puzzle, givens: new Array(n * n).fill(0) });
+    }
+  };
+
+  const clearSkyscrapers = () => {
+    if (skyClueCount === 0) return;
+    if (window.confirm('清空四侧全部楼宇线索？（给定与区域保留）')) {
+      commit({ ...puzzle, skyscrapers: emptySkyscrapers(n) });
     }
   };
 
@@ -119,6 +151,13 @@ export function EditorView({ puzzle, dirty, onChange, onSave, onSaveAndPlay, onP
               >
                 ② 填给定线索
               </button>
+              <button
+                type="button"
+                className={tool === 'skyscraper' ? 'active mode-note' : ''}
+                onClick={() => setTool('skyscraper')}
+              >
+                ③ 楼宇边框线索
+              </button>
             </div>
             <button type="button" className="btn btn-sm" onClick={undo} disabled={past.length === 0}>
               ↶ 撤销编辑
@@ -137,6 +176,21 @@ export function EditorView({ puzzle, dirty, onChange, onSave, onSaveAndPlay, onP
               区域结构合法：恰 {n} 区、每区 {n} 格、全部四邻连通、无漏归/多归。
             </div>
           )}
+          {skyErrors.length > 0 && (
+            <div className="banner banner-conflict" role="alert">
+              <b>楼宇线索自相矛盾：</b>
+              <span>{skyErrors.join('；')}</span>
+            </div>
+          )}
+          {tool === 'skyscraper' && (
+            <div className="banner banner-sky" role="status">
+              <b>楼宇线索工具：</b>
+              <span>
+                点边框槽循环可见楼数 0→1→…→{n}→0（0=不设线索）；按住某槽拖到同一行/列对侧即改变扫描方向（数字随方向搬移）。
+                数字是“严格高于此前最高才计一栋”的可见楼数，不是行内和。
+              </span>
+            </div>
+          )}
           {flash && <div className="banner banner-info">{flash}</div>}
 
           <Board
@@ -149,13 +203,18 @@ export function EditorView({ puzzle, dirty, onChange, onSave, onSaveAndPlay, onP
             tool={tool}
             paintRegion={tool === 'region' ? activeRegion : null}
             overlay={solve.overlay}
+            skyscrapers={sky}
+            clueSlotsEditable={tool === 'skyscraper'}
             onSelectCell={setSelected}
             onPaintStart={handlePaintStart}
             onPaintCell={handlePaintCell}
+            onClueCycle={cycleClue}
+            onClueMove={moveClue}
           />
 
           <div className="board-legend">
             <span>编辑模式：线索以粗体深色显示；区域底色即归属，粗线为区域边界。</span>
+            {skyClueCount > 0 && <span>已设楼宇线索 {skyClueCount} 槽（青色边框槽）。</span>}
           </div>
         </div>
       </section>
@@ -234,6 +293,27 @@ export function EditorView({ puzzle, dirty, onChange, onSave, onSaveAndPlay, onP
           <p className="muted">
             选中一个区域后，在棋盘上点击或按住拖动即可把格子改派给它；每格只有一个归属，改派会自动从旧区移除。
           </p>
+        </div>
+
+        <div className="card sky-editor-card">
+          <h3>楼宇边框线索（{skyClueCount} 槽已设）</h3>
+          <p className="muted">
+            边框数字 = 沿该侧方向扫描的<b>可见楼数</b>：只有高度严格超过此前最高值才计一栋，
+            同高不计；它不是行内数字之和。每行/列两端可分别设 1–{n} 的视数或留空（0=不设线索），
+            两端线索必须由<b>同一条完整排列</b>同时满足。
+          </p>
+          <p className="muted">
+            切到「③ 楼宇边框线索」后：点槽位循环数值；按住槽位拖到同一行/列对侧可改变扫描方向（历史保留当时方向）。
+          </p>
+          <div className="tool-buttons">
+            <button type="button" className="btn btn-sm" onClick={() => setTool('skyscraper')}>进入楼宇编辑</button>
+            <button type="button" className="btn btn-sm" onClick={clearSkyscrapers} disabled={skyClueCount === 0}>
+              清空楼宇线索
+            </button>
+          </div>
+          {skyErrors.length > 0 && (
+            <p className="sky-no-support">{skyErrors.join('；')}</p>
+          )}
         </div>
 
         <div className="card pad-card">

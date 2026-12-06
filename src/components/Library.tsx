@@ -22,7 +22,11 @@ function structuralBadge(p: PuzzleData): { cls: string; text: string } {
   const conflicts = findDirectConflicts(p.givens, p.size, p.regionOf).conflicts;
   if (conflicts.length > 0) return { cls: 'badge badge-bad', text: `给定冲突 ×${conflicts.length}` };
   const clues = p.givens.filter((v) => v !== 0).length;
-  return { cls: 'badge badge-ok', text: `结构完整 · ${clues} 线索` };
+  const sky = [...(p.skyscrapers?.top ?? []), ...(p.skyscrapers?.bottom ?? []), ...(p.skyscrapers?.left ?? []), ...(p.skyscrapers?.right ?? [])].filter((v) => v !== 0).length;
+  return {
+    cls: 'badge badge-ok',
+    text: `结构完整 · ${clues} 线索` + (sky > 0 ? ` · 楼宇 ${sky}` : ''),
+  };
 }
 
 const VERDICT_TEXT: Record<string, string> = {
@@ -53,7 +57,10 @@ function PuzzleCard({
   const judge = async () => {
     setJudging(true);
     await new Promise((r) => setTimeout(r, 20));
-    const o = solvePuzzle(p.size, p.regionOf, p.givens, { maxBranches: 200_000 });
+    const o = solvePuzzle(p.size, p.regionOf, p.givens, {
+      maxBranches: 200_000,
+      skyscrapers: p.skyscrapers,
+    });
     setVerdict(o);
     setJudging(false);
   };

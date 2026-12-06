@@ -1,7 +1,7 @@
 // 求解判定的 UI 控制器：运行引擎、持有结果与解视图（解A / 解B / 差异高亮），
 // 解视图只是临时覆盖层，不写回 givens、不进 IndexedDB。
 import { useCallback, useMemo, useState } from 'react';
-import type { SolveOutcome } from '../engine/types';
+import type { SkyscraperClues, SolveOutcome } from '../engine/types';
 import { solvePuzzle } from '../engine/solver';
 
 export type SolutionView = null | 'a' | 'b' | 'diff';
@@ -12,7 +12,12 @@ export type BoardOverlay =
 
 export const UI_BRANCH_BUDGET = 200_000;
 
-export function useSolveController(n: number, regionOf: number[], givens: number[]) {
+export function useSolveController(
+  n: number,
+  regionOf: number[],
+  givens: number[],
+  skyscrapers?: SkyscraperClues,
+) {
   const [outcome, setOutcome] = useState<SolveOutcome | null>(null);
   const [solving, setSolving] = useState(false);
   const [view, setView] = useState<SolutionView>(null);
@@ -21,14 +26,17 @@ export function useSolveController(n: number, regionOf: number[], givens: number
     setSolving(true);
     // 让按钮 spinner 先渲染，再执行同步引擎（大棋盘也只在毫秒级）
     await new Promise((r) => setTimeout(r, 30));
-    const o = solvePuzzle(n, regionOf, givens, { maxBranches: UI_BRANCH_BUDGET });
+    const o = solvePuzzle(n, regionOf, givens, {
+      maxBranches: UI_BRANCH_BUDGET,
+      skyscrapers,
+    });
     setOutcome(o);
     if (o.status === 'multi') setView('diff');
     else if (o.status === 'unique') setView('a');
     else setView(null);
     setSolving(false);
     return o;
-  }, [n, regionOf, givens]);
+  }, [n, regionOf, givens, skyscrapers]);
 
   const reset = useCallback(() => {
     setOutcome(null);

@@ -82,7 +82,7 @@ export interface MetaRecord {
 }
 
 export const META_SEED_VERSION = 'seed-version';
-export const SEED_VERSION = 'v1-builtins';
+export const SEED_VERSION = 'v2-builtins-skyscrapers';
 
 export async function getMeta(key: string): Promise<unknown> {
   const rec = await idbGet<MetaRecord>(STORE_META, key);

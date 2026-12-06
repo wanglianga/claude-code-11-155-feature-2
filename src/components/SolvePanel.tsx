@@ -104,6 +104,8 @@ export function SolvePanel({ controller, onApplySolution, onApplyGivens }: Solve
               <StatRow k="MRV 分支点" v={outcome.stats.branchPoints} />
               <StatRow k="分支尝试" v={outcome.stats.branches} />
               <StatRow k="最大搜索深度" v={outcome.stats.maxDepth} />
+              <StatRow k="楼宇线索单元" v={outcome.stats.skyscraperUnits} />
+              <StatRow k="楼宇剪枝次数" v={outcome.stats.skyscraperPrunes} />
               <StatRow k="耗时 ms" v={outcome.stats.elapsedMs.toFixed(2)} />
             </div>
           </details>

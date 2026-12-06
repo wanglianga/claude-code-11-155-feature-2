@@ -87,4 +87,62 @@ describe('App 端到端冒烟', () => {
     expect(screen.getByRole('button', { name: '解 A' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '解 B' })).toBeTruthy();
   });
+
+  it('楼宇内置题：渲染四侧线索槽，点边框高亮可见楼，求解判唯一', async () => {
+    await loginTeacher();
+    await screen.findByText('楼宇 4 盘 · 四侧视数唯一还原');
+    openCard('楼宇 4 盘 · 四侧视数唯一还原');
+    await waitFor(() => expect(document.querySelectorAll('.board .cell')).toHaveLength(16));
+
+    // 四侧共 4N=16 个楼宇槽，含非空线索槽
+    const slots = document.querySelectorAll('.sky-slot');
+    expect(slots.length).toBe(16);
+    expect(document.querySelectorAll('.sky-slot.has-clue').length).toBeGreaterThan(0);
+
+    // 点左侧第 1 条视线（left[0]=4）：先在第 1 行填入 1234，再点线索应高亮 4 栋可见、0 被挡
+    for (let c = 0; c < 4; c++) {
+      fireEvent.click(document.querySelector(`[data-cell="${c}"]`) as HTMLElement);
+      fireEvent.click(document.querySelectorAll('.pad-key')[c]);
+    }
+    const leftFirst = document.querySelector('[data-sky-side="left"][data-sky-index="0"]') as HTMLElement;
+    fireEvent.click(leftFirst);
+    await waitFor(() => expect(document.querySelectorAll('.cell.is-sky-visible').length).toBe(4));
+    expect(document.querySelectorAll('.cell.is-sky-blocked').length).toBe(0);
+    // 线索槽进入激活态
+    expect(leftFirst.className).toContain('is-active-slot');
+
+    // 求解：纯楼宇线索唯一还原
+    fireEvent.click(screen.getByRole('button', { name: /求解并判定/ }));
+    await screen.findByText('唯一解', { selector: '.status-badge' });
+    // 楼宇支持面板存在
+    expect(screen.getByText('楼宇线索支持')).toBeTruthy();
+  });
+
+  it('缺一侧楼宇线索题求解判多解，两份解都满足已设线索', async () => {
+    await loginTeacher();
+    await screen.findByText('楼宇 4 盘 · 缺右侧线索（多解）');
+    openCard('楼宇 4 盘 · 缺右侧线索（多解）');
+    await waitFor(() => expect(document.querySelectorAll('.board .cell')).toHaveLength(16));
+    // 右侧四槽全部为空（不设线索）
+    const rightSlots = document.querySelectorAll('.sky-strip-right .sky-slot.is-empty');
+    expect(rightSlots.length).toBe(4);
+    fireEvent.click(screen.getByRole('button', { name: /求解并判定/ }));
+    await screen.findByText('至少两解', { selector: '.status-badge' });
+  });
+
+  it('编辑器可循环楼宇线索值并把方向拖到对侧（改变扫描方向）', async () => {
+    await loginTeacher();
+    await screen.findByText('楼宇 4 盘 · 四侧视数唯一还原');
+    const titleEl = screen.getByText('楼宇 4 盘 · 四侧视数唯一还原');
+    const card = titleEl.closest('.puzzle-card') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: '编辑' }));
+    await waitFor(() => expect(document.querySelectorAll('.board .cell')).toHaveLength(16));
+    // 进入楼宇工具
+    fireEvent.click(screen.getByRole('button', { name: /楼宇边框线索/ }));
+    const top0 = document.querySelector('[data-sky-side="top"][data-sky-index="0"]') as HTMLElement;
+    const before = top0.textContent;
+    fireEvent.click(top0); // 循环 +1
+    const after = document.querySelector('[data-sky-side="top"][data-sky-index="0"]') as HTMLElement;
+    expect(after.textContent).not.toBe(before);
+  });
 });

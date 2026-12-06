@@ -853,6 +853,211 @@ kbd,
   box-shadow: inset 0 0 0 3px #f59e0b;
   z-index: 1;
 }
+
+/* ---------- 楼宇（摩天楼）边框线索与视线高亮 ---------- */
+.board-with-sky {
+  container-type: inline-size;
+}
+.board-shell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 5px;
+  width: 100%;
+}
+.sky-corner {
+  width: calc(100cqw / var(--sky-n) * 0.72);
+  min-width: 26px;
+}
+.sky-corner-tl { grid-column: 1; grid-row: 1; }
+.sky-corner-tr { grid-column: 3; grid-row: 1; }
+.sky-corner-bl { grid-column: 1; grid-row: 3; }
+.sky-corner-br { grid-column: 3; grid-row: 3; }
+.sky-strip {
+  display: grid;
+  gap: 2px;
+}
+.sky-strip-top { grid-column: 2; grid-row: 1; grid-template-columns: repeat(var(--sky-n), minmax(0, 1fr)); }
+.sky-strip-bottom { grid-column: 2; grid-row: 3; grid-template-columns: repeat(var(--sky-n), minmax(0, 1fr)); }
+.sky-strip-left { grid-column: 1; grid-row: 2; grid-template-rows: repeat(var(--sky-n), minmax(0, 1fr)); }
+.sky-strip-right { grid-column: 3; grid-row: 2; grid-template-rows: repeat(var(--sky-n), minmax(0, 1fr)); }
+.sky-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 1.5px solid #94a3b8;
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #0f766e;
+  font-weight: 800;
+  font-size: calc(100cqw / var(--sky-n) * 0.26);
+  line-height: 1;
+  padding: 2px 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  min-height: 24px;
+}
+.sky-slot.is-empty {
+  color: #cbd5e1;
+  background: #f8fafc;
+  border-style: dashed;
+  font-weight: 600;
+}
+.sky-slot.has-clue {
+  background: #ccfbf1;
+  border-color: #0d9488;
+  color: #115e59;
+  box-shadow: 0 1px 2px rgba(13, 148, 136, 0.25);
+}
+.sky-slot.is-editable {
+  cursor: pointer;
+}
+.sky-slot.is-editable:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+.sky-slot.is-active-slot {
+  outline: 3px solid #f59e0b;
+  outline-offset: 1px;
+  background: #fef3c7;
+  border-color: #d97706;
+}
+.sky-glyph {
+  font-size: 0.62em;
+  opacity: 0.85;
+}
+.sky-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 点边框后：可见楼（青色实框）与被挡格（灰蒙层 + 斜纹） */
+.cell.is-sky-visible {
+  z-index: 1;
+  box-shadow: inset 0 0 0 3px #0d9488;
+}
+.cell.is-sky-visible::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(13, 148, 136, 0.16);
+  pointer-events: none;
+}
+.cell.is-sky-blocked {
+  z-index: 1;
+}
+.cell.is-sky-blocked::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(100, 116, 139, 0.28) 0,
+    rgba(100, 116, 139, 0.28) 4px,
+    rgba(148, 163, 184, 0.12) 4px,
+    rgba(148, 163, 184, 0.12) 8px
+  );
+  pointer-events: none;
+}
+.cell.is-sky-visible .digit,
+.cell.is-sky-blocked .digit {
+  position: relative;
+  z-index: 1;
+}
+.banner-sky {
+  background: #f0fdfa;
+  border-color: #99f6e4;
+  color: #115e59;
+}
+.sw-sky-visible {
+  background: rgba(13, 148, 136, 0.18);
+  box-shadow: inset 0 0 0 2px #0d9488;
+}
+.sw-sky-blocked {
+  background:
+    repeating-linear-gradient(135deg, rgba(100,116,139,0.35) 0 3px, rgba(148,163,184,0.15) 3px 6px);
+  border-color: #64748b;
+}
+
+/* 楼宇支持面板 */
+.sky-card .trace-cell-tag {
+  font-size: 12px;
+  background: #f0fdfa;
+  color: #0f766e;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.sky-line-support {
+  border: 1px solid #ccfbf1;
+  border-radius: 10px;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+  background: #f8fffe;
+}
+.sky-line-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.sky-pair-tag {
+  font-size: 12px;
+  color: #0f766e;
+  background: #ccfbf1;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.sky-has-support {
+  font-size: 12.5px;
+  color: #166534;
+  margin-bottom: 6px;
+}
+.sky-no-support {
+  font-size: 12.5px;
+  color: #991b1b;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+.sky-perm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sky-perm-list li {
+  font-size: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+}
+.sky-perm {
+  font-weight: 800;
+  color: #0f766e;
+  font-variant-numeric: tabular-nums;
+}
+.sky-perm-vis {
+  color: #475569;
+  font-weight: 700;
+}
+.sky-perm-cells {
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  font-size: 11.5px;
+}
+.sky-editor-card {
+  border-color: #99f6e4;
+}
+
 .cell.is-diff {
   background: #fde68a !important;
 }
@@ -1540,6 +1745,46 @@ kbd,
   text-align: center;
   font-size: 13px;
   color: #374151;
+}
+
+/* 打印题面的楼宇线索边框 */
+.print-sky-shell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 4px;
+  width: 100%;
+  container-type: inline-size;
+}
+.print-sky-corner {
+  width: calc(100cqw / var(--sky-n) * 0.7);
+  min-width: 24px;
+}
+.print-sky-strip {
+  display: grid;
+  gap: 2px;
+}
+.print-sky-top { grid-column: 2; grid-row: 1; grid-template-columns: repeat(var(--sky-n), minmax(0, 1fr)); }
+.print-sky-bottom { grid-column: 2; grid-row: 3; grid-template-columns: repeat(var(--sky-n), minmax(0, 1fr)); }
+.print-sky-left { grid-column: 1; grid-row: 2; grid-template-rows: repeat(var(--sky-n), minmax(0, 1fr)); }
+.print-sky-right { grid-column: 3; grid-row: 2; grid-template-rows: repeat(var(--sky-n), minmax(0, 1fr)); }
+.print-sky-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(100cqw / var(--sky-n) * 0.22);
+  font-weight: 800;
+  color: #0f766e;
+  border: 1px solid #0d9488;
+  border-radius: 5px;
+  background: #f0fdfa;
+  min-height: 20px;
+  line-height: 1;
+}
+.print-sky-slot.is-empty {
+  border-style: dashed;
+  border-color: #cbd5e1;
+  background: #fff;
 }
 
 @media print {

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { PlayerProgress, PuzzleData } from '../engine/types';
 import { builtinPuzzles } from '../engine/fixtures';
 import { rectangleRegionOf } from '../engine/geometry';
+import { normalizeSkyscrapers } from '../engine/skyscrapers';
 import {
   META_SEED_VERSION,
   SEED_VERSION,
@@ -47,6 +48,10 @@ export function usePuzzleBook(): PuzzleBook {
           progressStore.list(),
         ]);
         if (cancelled) return;
+        // 旧记录可能没有楼宇字段或槽位越界：读出时统一规范化（0..N，长度 N）
+        for (const p of allPuzzles) {
+          p.skyscrapers = normalizeSkyscrapers(p.size, p.skyscrapers);
+        }
         // 内置样例按代码顺序在前，自定义题按更新时间倒序
         const builtinOrder = new Map(builtinPuzzles().map((p, i) => [p.id, i]));
         allPuzzles.sort((a, b) => {
@@ -101,6 +106,14 @@ export function usePuzzleBook(): PuzzleBook {
       builtin: false,
       regionOf: p.regionOf.slice(),
       givens: p.givens.slice(),
+      skyscrapers: p.skyscrapers
+        ? {
+            top: p.skyscrapers.top.slice(),
+            bottom: p.skyscrapers.bottom.slice(),
+            left: p.skyscrapers.left.slice(),
+            right: p.skyscrapers.right.slice(),
+          }
+        : undefined,
       createdAt: now,
       updatedAt: now,
     };
@@ -146,6 +159,7 @@ export function newPuzzleDraft(size: 4 | 9 | 16, name?: string): PuzzleData {
     size,
     regionOf: rectangleRegionOf(size),
     givens: new Array(size * size).fill(0),
+    skyscrapers: normalizeSkyscrapers(size),
     builtin: false,
     createdAt: now,
     updatedAt: now,
